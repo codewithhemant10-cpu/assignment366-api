@@ -2,19 +2,22 @@ import express from "express";
 import dotenv from "dotenv";
 import connectDB from "./config/db.js";
 import cors from "cors";
-import technologyRoutes from "./routes/technologyRoutes.js";
-import authRoutes from "./routes/authRoutes.js";
-import servicesRoutes from "./routes/servicesRoutes.js";
-import hireRoutes from "./routes/hireRoutes.js";
-import industryRoutes from "./routes/industryRoutes.js";
-import projectRoutes from "./routes/projectRoutes.js";
-import teamRoutes from "./routes/teamRoutes.js";
-import testimonialRoutes from "./routes/testimonialRoutes.js";
-import blogRoutes from "./routes/blogRoutes.js";
-import contactRoutes from "./routes/contactRoutes.js";
-import hireFormRoutes from "./routes/hireFormRoutes.js";
-import serviceFormRoutes from "./routes/serviceFormRoutes.js";
 import path from "path";
+
+// Routes
+import authRoutes from "./routes/authRoutes.js";
+import serviceRoutes from "./routes/serviceRoutes.js";
+import sampleRoutes from "./routes/sampleRoutes.js";
+import contactRoutes from "./routes/contactRoutes.js";
+import assignmentFormRoutes from "./routes/assignmentFormRoutes.js";
+import joinUsRoutes from "./routes/joinUsRoutes.js";
+import reviewRoutes from "./routes/reviewRoutes.js";
+import blogRoutes from "./routes/blogRoutes.js";
+import testimonialRoutes from "./routes/testimonialRoutes.js";
+import uploadRoutes from "./routes/uploadRoutes.js"; // ✅ add this line
+import universityRoutes from "./routes/universityRoutes.js";
+import departmentRoutes from "./routes/departmentRoutes.js";
+import sampleDetailsRoutes from "./routes/sampleDetailsRoutes.js";
 
 dotenv.config();
 connectDB();
@@ -23,27 +26,27 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Static folder for uploaded images
+// ✅ Static folder (for temp uploads if needed)
 app.use("/uploads", express.static(path.join(path.resolve(), "uploads")));
 
-// Default route
+// ✅ Routes
 app.get("/", (req, res) => {
-  res.send("API is running...");
+  res.send("API is running... ✅ Cloudinary connected");
 });
 
-// Routes
 app.use("/api/auth", authRoutes);
-app.use("/api/technologies", technologyRoutes);
-app.use("/api/services", servicesRoutes);
-app.use("/api/hire", hireRoutes);
-app.use("/api/industry", industryRoutes);
-app.use("/api/projects", projectRoutes); 
-app.use("/api/team", teamRoutes); 
-app.use("/api/testimonials", testimonialRoutes);
-app.use("/api/blogs", blogRoutes); 
+app.use("/api/services", serviceRoutes);
+app.use("/api", departmentRoutes);
+app.use("/api/sample", sampleRoutes);
 app.use("/api/contact", contactRoutes);
-app.use("/api/hireform", hireFormRoutes);
-app.use("/api/serviceform", serviceFormRoutes);
+app.use("/api/assignments", assignmentFormRoutes);
+app.use("/api/joinus", joinUsRoutes);
+app.use("/api/review", reviewRoutes);
+app.use("/api/blogs", blogRoutes);
+app.use("/api/testimonials", testimonialRoutes);
+app.use("/api/upload", uploadRoutes); // ✅ Cloudinary upload route
+app.use("/api/universities", universityRoutes);
+app.use("/api/sampledetails", sampleDetailsRoutes);
 
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 1000;
 app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));

@@ -1,29 +1,46 @@
 import express from "express";
-import multer from "multer";
-import { verifyAdmin } from "../middleware/authMiddleware.js";
 import {
-  getBlogs,
   createBlog,
+  getBlogs,
+  getBlogBySlug,
   updateBlog,
   deleteBlog,
 } from "../controllers/blogController.js";
+import createUploader from "../middleware/uploadMiddleware.js";
 
 const router = express.Router();
 
-// Multer setup for image upload
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, "uploads/"),
-  filename: (req, file, cb) =>
-    cb(null, Date.now() + "-" + file.originalname),
-});
-const upload = multer({ storage });
+const upload = createUploader("blogs");
 
-// ---------- Public Route ----------
+// Both POST + PUT match SAME fields
+router.post(
+  "/",
+  upload.fields([
+    { name: "mainImage", maxCount: 1 },
+    { name: "sectionImage", maxCount: 1 },
+    { name: "commentImage_0" },
+    { name: "commentImage_1" },
+    { name: "commentImage_2" },
+    { name: "commentImage_3" },
+  ]),
+  createBlog
+);
+
+router.put(
+  "/:id",
+  upload.fields([
+    { name: "mainImage", maxCount: 1 },
+    { name: "sectionImage", maxCount: 1 },
+    { name: "commentImage_0" },
+    { name: "commentImage_1" },
+    { name: "commentImage_2" },
+    { name: "commentImage_3" },
+  ]),
+  updateBlog
+);
+
 router.get("/", getBlogs);
-
-// ---------- Admin Routes ----------
-router.post("/", verifyAdmin, upload.single("image"), createBlog);
-router.put("/:id", verifyAdmin, upload.single("image"), updateBlog);
-router.delete("/:id", verifyAdmin, deleteBlog);
+router.get("/:slug", getBlogBySlug);
+router.delete("/:id", deleteBlog);
 
 export default router;

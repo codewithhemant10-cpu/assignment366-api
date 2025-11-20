@@ -1,81 +1,252 @@
-import Blog from "../models/BlogModel.js";
-import fs from "fs";
+import Blog from "../models/Blog.js";
+import slugify from "slugify";
+import cloudinary from "../utils/cloudinary.js";
 
-// Get all blogs (public)
+// -------------------- CREATE BLOG --------------------
+export const createBlog = async (req, res) => {
+  try {
+    const {
+      title,
+      author,
+      content,
+      sectionTitle,
+      points,
+      tags,
+      sidebarTags,
+      comments,
+    } = req.body;
+
+    const mainFile = req.files?.mainImage?.[0];
+    const sectionFile = req.files?.sectionImage?.[0];
+
+    if (!mainFile) {
+      return res.status(400).json({ message: "Main image is required" });
+    }
+
+    const mainUpload = await cloudinary.uploader.upload(mainFile.path, {
+      folder: "blogs",
+    });
+
+    let sectionUpload = null;
+    if (sectionFile) {
+      sectionUpload = await cloudinary.uploader.upload(sectionFile.path, {
+        folder: "blogs",
+      });
+    }
+
+    const slug = slugify(title, { lower: true, strict: true });
+
+    const arr = (v) => (Array.isArray(v) ? v : JSON.parse(v || "[]"));
+
+    // ---------------------- FIX COMMENTS ----------------------
+    let processedComments = [];
+    const parsedComments = JSON.parse(comments || "[]");
+
+    for (let i = 0; i < parsedComments.length; i++) {
+      let imageUrl = null;
+
+      if (req.files[`commentImage_${i}`]?.[0]) {
+        const upload = await cloudinary.uploader.upload(
+          req.files[`commentImage_${i}`][0].path,
+          { folder: "blogs/comments" }
+        );
+        imageUrl = upload.secure_url;
+      }
+
+      processedComments.push({
+        name: parsedComments[i].name,
+        text: parsedComments[i].text,
+        image: imageUrl,
+      });
+    }
+
+    const blog = await Blog.create({
+      title,
+      author,
+      mainImage: mainUpload.secure_url,
+      sectionImage: sectionUpload?.secure_url || null,
+      content: arr(content),
+      sectionTitle,
+      points: arr(points),
+      tags: arr(tags),
+      sidebarTags: arr(sidebarTags),
+      slug,
+      comments: processedComments,
+    });
+
+    res.status(201).json(blog);
+  } catch (err) {
+    console.log("Error creating blog:", err);
+    res.status(500).json({ message: "Error creating blog" });
+  }
+};
+
+
+// -------------------- GET ALL BLOGS --------------------
 export const getBlogs = async (req, res) => {
   try {
     const blogs = await Blog.find().sort({ createdAt: -1 });
     res.json(blogs);
   } catch (error) {
-    res.status(500).json({ message: "Error fetching blogs", error });
+    res.status(500).json({ message: "Error fetching blogs" });
   }
 };
 
-// Create a new blog (admin only)
-export const createBlog = async (req, res) => {
+// -------------------- GET SINGLE BLOG BY SLUG --------------------
+export const getBlogBySlug = async (req, res) => {
   try {
-    const { title, author, category, description } = req.body;
-    const image = req.file ? `/uploads/${req.file.filename}` : "";
-
-    const blog = new Blog({
-      title,
-      author,
-      category,
-      description,
-      image,
-    });
-
-    await blog.save();
-    res.status(201).json({ message: "Blog added successfully", blog });
+    const blog = await Blog.findOne({ slug: req.params.slug });
+    if (!blog) return res.status(404).json({ message: "Blog not found" });
+    res.json(blog);
   } catch (error) {
-    res.status(500).json({ message: "Error creating blog", error });
+    res.status(500).json({ message: "Error fetching blog" });
   }
 };
 
-// Update a blog (admin only)
+// -------------------- UPDATE BLOG --------------------
 export const updateBlog = async (req, res) => {
   try {
-    const { id } = req.params;
-    const { title, author, category, description } = req.body;
-
-    const blog = await Blog.findById(id);
+    const blog = await Blog.findById(req.params.id);
     if (!blog) return res.status(404).json({ message: "Blog not found" });
 
-    // If a new image is uploaded, delete old one and replace
-    if (req.file) {
-      if (blog.image && fs.existsSync(`.${blog.image}`)) {
-        fs.unlinkSync(`.${blog.image}`);
+    const {
+      title,
+      author,
+      content,
+      sectionTitle,
+      points,
+      tags,
+      sidebarTags,
+      comments,
+    } = req.body;
+
+    const arr = (v) => (Array.isArray(v) ? v : JSON.parse(v || "[]"));
+
+    if (title) {
+      blog.title = title;
+      blog.slug = slugify(title, { lower: true, strict: true });
+    }
+    if (author) blog.author = author;
+
+    if (content) blog.content = arr(content);
+    if (sectionTitle) blog.sectionTitle = sectionTitle;
+    if (points) blog.points = arr(points);
+    if (tags) blog.tags = arr(tags);
+    if (sidebarTags) blog.sidebarTags = arr(sidebarTags);
+
+    // ---------------------- FIX COMMENTS ----------------------
+    if (comments) {
+      const parsed = JSON.parse(comments);
+      let updated = [];
+
+      for (let i = 0; i < parsed.length; i++) {
+        let imageUrl = parsed[i].image || null;
+
+        if (req.files[`commentImage_${i}`]?.[0]) {
+          const upload = await cloudinary.uploader.upload(
+            req.files[`commentImage_${i}`][0].path,
+            { folder: "blogs/comments" }
+          );
+          imageUrl = upload.secure_url;
+        }
+
+        updated.push({
+          name: parsed[i].name,
+          text: parsed[i].text,
+          image: imageUrl,
+        });
       }
-      blog.image = `/uploads/${req.file.filename}`;
+
+      blog.comments = updated;
     }
 
-    blog.title = title;
-    blog.author = author;
-    blog.category = category;
-    blog.description = description;
+    // Images
+    if (req.files?.mainImage?.[0]) {
+      const upload = await cloudinary.uploader.upload(
+        req.files.mainImage[0].path,
+        { folder: "blogs" }
+      );
+      blog.mainImage = upload.secure_url;
+    }
+
+    if (req.files?.sectionImage?.[0]) {
+      const upload = await cloudinary.uploader.upload(
+        req.files.sectionImage[0].path,
+        { folder: "blogs" }
+      );
+      blog.sectionImage = upload.secure_url;
+    }
 
     await blog.save();
-    res.json({ message: "Blog updated successfully", blog });
-  } catch (error) {
-    res.status(500).json({ message: "Error updating blog", error });
+    res.json(blog);
+  } catch (err) {
+    console.log("Error updating blog:", err);
+    res.status(500).json({ message: "Error updating blog" });
   }
 };
 
-// Delete a blog (admin only)
+
+// -------------------- DELETE BLOG --------------------
 export const deleteBlog = async (req, res) => {
   try {
-    const { id } = req.params;
+    const blog = await Blog.findByIdAndDelete(req.params.id);
+
+    if (!blog) {
+      return res.status(404).json({ message: "Blog not found" });
+    }
+
+    res.json({ message: "Blog deleted successfully" });
+  } catch (error) {
+    console.error("Error deleting blog:", error);
+    res.status(500).json({ message: "Error deleting blog" });
+  }
+};
+
+
+// -------------------- ADD COMMENT --------------------
+export const addComment = async (req, res) => {
+  try {
+    const { name, text } = req.body;
+    const blog = await Blog.findById(req.params.id);
+
+    if (!blog) return res.status(404).json({ message: "Blog not found" });
+
+    let imageUrl = null;
+
+    if (req.files?.commentImage?.[0]) {
+      const upload = await cloudinary.uploader.upload(
+        req.files.commentImage[0].path,
+        { folder: "blogs/comments" }
+      );
+      imageUrl = upload.secure_url;
+    }
+
+    blog.comments.push({ name, text, image: imageUrl });
+
+    await blog.save();
+    res.status(201).json(blog.comments);
+  } catch (error) {
+    console.error("Error adding comment:", error);
+    res.status(500).json({ message: "Error adding comment" });
+  }
+};
+
+// -------------------- DELETE COMMENT --------------------
+export const deleteComment = async (req, res) => {
+  try {
+    const { id, commentId } = req.params;
+
     const blog = await Blog.findById(id);
     if (!blog) return res.status(404).json({ message: "Blog not found" });
 
-    // Delete image from folder if exists
-    if (blog.image && fs.existsSync(`.${blog.image}`)) {
-      fs.unlinkSync(`.${blog.image}`);
-    }
+    blog.comments = blog.comments.filter(
+      (c) => c._id.toString() !== commentId
+    );
 
-    await Blog.findByIdAndDelete(id);
-    res.json({ message: "Blog deleted successfully" });
+    await blog.save();
+    res.json({ message: "Comment deleted", comments: blog.comments });
   } catch (error) {
-    res.status(500).json({ message: "Error deleting blog", error });
+    console.error("Error deleting comment:", error);
+    res.status(500).json({ message: "Error deleting comment" });
   }
 };
