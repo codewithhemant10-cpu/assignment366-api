@@ -16,20 +16,18 @@ export const getSampleById = async (req, res) => {
 // 🟡 Create new sample
 export const createSample = async (req, res) => {
   try {
-    const { alphabet, items } = req.body;
+    const { alphabet, subtitle, items } = req.body; // ✅ subtitle destructure
 
-    // Slug generate
     const updatedItems = items.map((item) => ({
       ...item,
       slug: slugify(item.text, { lower: true, strict: true }),
     }));
 
-    // Check if alphabet exists
     let sample = await Sample.findOne({ alphabet });
 
     if (sample) {
-      // Alphabet exists → push items inside it
       sample.items.push(...updatedItems);
+      if (subtitle) sample.subtitle = subtitle; // ✅ update subtitle if provided
       await sample.save();
 
       return res.status(200).json({
@@ -38,15 +36,10 @@ export const createSample = async (req, res) => {
       });
     }
 
-    // Alphabet does NOT exist → create new sample
-    const newSample = new Sample({ alphabet, items: updatedItems });
+    const newSample = new Sample({ alphabet, subtitle, items: updatedItems }); // ✅
     await newSample.save();
 
-    res.status(201).json({
-      message: "New sample created",
-      sample: newSample,
-    });
-
+    res.status(201).json({ message: "New sample created", sample: newSample });
   } catch (error) {
     res.status(500).json({ message: "Server Error", error });
   }
@@ -114,15 +107,15 @@ export const getSampleBySlug = async (req, res) => {
   }
 };
 
-// 🟢 Get all samples (Clean Output)
+// 🟢 Get all samples
 export const getSamples = async (req, res) => {
   try {
     const samples = await Sample.find().sort({ alphabet: 1 });
 
-    // Clean + consistent output for frontend
     const formatted = samples.map((s) => ({
       _id: s._id,
       alphabet: s.alphabet,
+      subtitle: s.subtitle || "", // ✅ subtitle include
       items: s.items.map((i) => ({
         _id: i._id,
         text: i.text,
@@ -131,10 +124,7 @@ export const getSamples = async (req, res) => {
       })),
     }));
 
-    res.status(200).json({
-      success: true,
-      data: formatted,
-    });
+    res.status(200).json({ success: true, data: formatted });
   } catch (error) {
     res.status(500).json({ message: "Server Error", error });
   }

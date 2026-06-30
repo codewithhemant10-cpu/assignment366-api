@@ -13,6 +13,7 @@ const itemSchema = new mongoose.Schema(
 const sampleSchema = new mongoose.Schema(
   {
     alphabet: { type: String, required: true, trim: true, uppercase: true },
+    subtitle: { type: String, trim: true, default: "" },
     items: [itemSchema],
   },
   { timestamps: true }

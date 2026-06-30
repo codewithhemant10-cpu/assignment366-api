@@ -1,4 +1,3 @@
-// backend/middleware/uploadMiddleware.js
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -19,8 +18,29 @@ const createUploader = (folderName = "general") => {
   });
 
   const fileFilter = (req, file, cb) => {
-    if (file.mimetype.startsWith("image/")) cb(null, true);
-    else cb(new Error("Only image files are allowed"), false);
+    if (folderName === "dissertation") {
+      const allowedMimes = [
+        // Documents
+        "application/pdf",
+        "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.ms-powerpoint",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "application/vnd.ms-excel",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        // Images
+        "image/jpeg",
+        "image/jpg",
+        "image/png",
+        "image/gif",
+        "image/webp",
+      ];
+      if (allowedMimes.includes(file.mimetype)) cb(null, true);
+      else cb(new Error("Only PDF, DOC, DOCX, PPT, XLS, JPG, PNG allowed"), false);
+    } else {
+      if (file.mimetype.startsWith("image/")) cb(null, true);
+      else cb(new Error("Only image files are allowed"), false);
+    }
   };
 
   return multer({ storage, fileFilter });
